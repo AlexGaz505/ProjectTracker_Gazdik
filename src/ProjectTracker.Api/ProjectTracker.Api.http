@@ -1,0 +1,143 @@
+@baseUrl = http://localhost:5153
+
+### Список пользователей
+GET {{baseUrl}}/api/users
+
+### Пользователь по ID (демонстрационные данные)
+GET {{baseUrl}}/api/users/1
+
+### Создать пользователя — запомнить ID из ответа и использовать ниже
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+
+{
+  "name": "Тестовый пользователь",
+  "email": "demo@example.test",
+  "role": "User"
+}
+
+### Изменить пользователя (заменить 4 на ID из POST)
+PUT {{baseUrl}}/api/users/4
+Content-Type: application/json
+
+{
+  "name": "Обновлённое имя",
+  "email": "demo@example.test",
+  "role": "User"
+}
+
+### Создать проект; владелец автоматически станет участником
+POST {{baseUrl}}/api/projects
+Content-Type: application/json
+
+{
+  "name": "Мой проект",
+  "description": "Демонстрация работы API",
+  "ownerId": 1
+}
+
+### Проекты с фильтром
+GET {{baseUrl}}/api/projects?search=учебный&memberId=1
+
+### Проект по ID
+GET {{baseUrl}}/api/projects/1
+
+### Изменить проект
+PUT {{baseUrl}}/api/projects/1
+Content-Type: application/json
+
+{
+  "name": "Учебный Web API",
+  "description": "Описание после редактирования",
+  "ownerId": 1
+}
+
+### Участники
+GET {{baseUrl}}/api/projects/1/members
+
+### Добавить существующего пользователя в проект
+POST {{baseUrl}}/api/projects/1/members/3
+
+### Исключить участника без связанных задач
+DELETE {{baseUrl}}/api/projects/1/members/3
+
+### Создать задачу; даты в ISO YYYY-MM-DD, срок в прошлом допустим
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{
+  "name": "Проверить API",
+  "description": "Проверить CRUD и отчёты",
+  "weight": 2,
+  "projectId": 1,
+  "ownerId": 1,
+  "executorId": 2,
+  "parentId": null,
+  "deadlineDate": "2026-12-10"
+}
+
+### Список задач с фильтрами
+GET {{baseUrl}}/api/tasks?projectId=1&executorId=2&status=Planned
+
+### Задача по ID
+GET {{baseUrl}}/api/tasks/3
+
+### Изменить задачу
+PUT {{baseUrl}}/api/tasks/3
+Content-Type: application/json
+
+{
+  "name": "Реализовать контроллеры",
+  "description": "CRUD и пять отчётов",
+  "weight": 3,
+  "projectId": 1,
+  "ownerId": 1,
+  "executorId": 2,
+  "parentId": 1,
+  "deadlineDate": "2026-12-10"
+}
+
+### Начать задачу
+PATCH {{baseUrl}}/api/tasks/3/status
+Content-Type: application/json
+
+{ "status": "InProgress" }
+
+### Завершить задачу
+PATCH {{baseUrl}}/api/tasks/3/status
+Content-Type: application/json
+
+{ "status": "Completed" }
+
+### Вернуть задачу в работу
+PATCH {{baseUrl}}/api/tasks/3/status
+Content-Type: application/json
+
+{ "status": "InProgress" }
+
+### Отчёт 1: проекты, владельцы, участники и задачи
+GET {{baseUrl}}/api/reports/projects-summary
+
+### Отчёт 2: задачи с проектами, создателями и исполнителями
+GET {{baseUrl}}/api/reports/tasks-details?projectId=1
+
+### Отчёт 3: участие пользователей и назначенные задачи
+GET {{baseUrl}}/api/reports/project-members?projectId=1
+
+### Отчёт 4: просроченные задачи на текущую дату UTC
+GET {{baseUrl}}/api/reports/overdue-tasks
+
+### Отчёт 5: родители и подзадачи
+GET {{baseUrl}}/api/reports/task-hierarchy?projectId=1
+
+### Удалить задачу; сначала удаляют подзадачи
+DELETE {{baseUrl}}/api/tasks/3
+
+### Удалить проект без задач (демонстрационный проект 2)
+DELETE {{baseUrl}}/api/projects/2
+
+### Удалить пользователя без связанных проектов и задач
+DELETE {{baseUrl}}/api/users/4
+
+### OpenAPI: описание всех запросов
+GET {{baseUrl}}/openapi/v1.json
