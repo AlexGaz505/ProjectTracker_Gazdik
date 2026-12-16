@@ -5,3 +5,6 @@
 *.user
 appsettings.Local.json
 __pycache__/
+frontend/node_modules/
+frontend/.angular/
+frontend/dist/

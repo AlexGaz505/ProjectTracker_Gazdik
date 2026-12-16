@@ -1,5 +1,11 @@
 @baseUrl = http://localhost:5153
 
+### Вход. Подставьте пароль локально, не сохраняйте его в Git.
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{"email":"admin@tracker.test","password":"REPLACE_LOCALLY"}
+
 ### Список пользователей
 GET {{baseUrl}}/api/users
 

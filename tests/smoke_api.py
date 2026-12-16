@@ -10,7 +10,10 @@ import sys
 import uuid
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, HTTPCookieProcessor
+import os
+import getpass
+urlopen = build_opener(HTTPCookieProcessor()).open
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:5153').rstrip('/')
 PREFIX = 'smoke-' + uuid.uuid4().hex[:10]
@@ -67,6 +70,9 @@ def progress(project_id):
 
 
 def main():
+    request('GET', '/api/users', expected=401)
+    password = os.getenv('TRACKER_PASSWORD') or getpass.getpass('Пароль сайта: ')
+    request('POST', '/api/auth/login', {'email':'admin@tracker.test','password':password})
     request('GET', '/')
     spec = request('GET', '/openapi/v1.json')
     check('/api/reports/task-hierarchy' in spec['paths'], 'OpenAPI must describe reports')

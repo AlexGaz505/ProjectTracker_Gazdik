@@ -13,14 +13,16 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
+builder.Services.AddOperator();
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.MapOpenApi();
-app.MapControllers();
+app.MapOperator();
+app.MapControllers().RequireAuthorization();
 app.MapGet("/", () => Results.Ok(new
 {
-    application = "ProjectTracker API", version = "1.0-basic",
+    application = "ProjectTracker API", version = "2.0",
     openApi = "/openapi/v1.json", users = "/api/users", projects = "/api/projects",
     tasks = "/api/tasks", reports = "/api/reports/projects-summary"
 }));
