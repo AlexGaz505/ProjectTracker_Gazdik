@@ -3,8 +3,12 @@ using ProjectTracker.Api.Models;
 
 namespace ProjectTracker.Api.Data;
 
-public class TrackerDbContext(DbContextOptions<TrackerDbContext> options) : DbContext(options)
+public class TrackerDbContext(DbContextOptions<TrackerDbContext> options, IHttpContextAccessor accessor) : DbContext(options)
 {
+    public bool Admin => accessor.HttpContext?.User.IsInRole("Admin") == true;
+    public int Actor => int.TryParse(accessor.HttpContext?.User.FindFirst("id")?.Value, out var id) ? id : 0;
+    public bool Manages(Project project) => Admin || project.OwnerId == Actor;
+
     public DbSet<User> Users => Set<User>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<TodoItem> Tasks => Set<TodoItem>();
@@ -21,6 +25,7 @@ public class TrackerDbContext(DbContextOptions<TrackerDbContext> options) : DbCo
         users.HasIndex(user => user.Email).IsUnique();
 
         var projects = model.Entity<Project>();
+        projects.HasQueryFilter(p => Admin || p.Members.Any(m => m.Id == Actor));
         projects.ToTable("projects");
         projects.HasKey(project => project.Id);
         projects.Property(project => project.Id).HasColumnName("project_id");
@@ -39,6 +44,7 @@ public class TrackerDbContext(DbContextOptions<TrackerDbContext> options) : DbCo
                 join => { join.ToTable("users_projects"); join.HasKey("user_id", "project_id"); });
 
         var tasks = model.Entity<TodoItem>();
+        tasks.HasQueryFilter(t => Admin || t.Project.Members.Any(m => m.Id == Actor));
         tasks.ToTable("task");
         tasks.HasKey(task => task.Id);
         tasks.Property(task => task.Id).HasColumnName("task_id");

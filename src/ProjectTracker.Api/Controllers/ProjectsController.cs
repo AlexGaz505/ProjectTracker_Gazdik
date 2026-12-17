@@ -35,6 +35,7 @@ public class ProjectsController(TrackerDbContext db) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ProjectDto>> Create(ProjectInput input, CancellationToken ct)
     {
+        if (!db.Admin && input.OwnerId != db.Actor) return Forbid();
         var owner = await db.Users.FindAsync([input.OwnerId], ct);
         if (owner is null) return NotFound(new ProblemDetails { Status = 404, Title = "Владелец не найден." });
         var project = new Project(input.Name, input.Description, owner, DateOnly.FromDateTime(DateTime.UtcNow));
@@ -48,6 +49,8 @@ public class ProjectsController(TrackerDbContext db) : ControllerBase
     {
         var project = await db.LoadProjectAsync(id, ct);
         if (project is null) return NotFound();
+        if (!db.Manages(project)) return Forbid();
+        if (!db.Admin && input.OwnerId != db.Actor) return Forbid();
         var owner = await db.Users.FindAsync([input.OwnerId], ct);
         if (owner is null) return NotFound(new ProblemDetails { Status = 404, Title = "Владелец не найден." });
         project.Update(input.Name, input.Description, owner);
@@ -60,6 +63,7 @@ public class ProjectsController(TrackerDbContext db) : ControllerBase
     {
         var project = await db.Projects.FindAsync([id], ct);
         if (project is null) return NotFound();
+        if (!db.Manages(project)) return Forbid();
         if (await db.Tasks.AnyAsync(task => task.ProjectId == id, ct))
             return Conflict(new ProblemDetails { Status = 409, Title = "Сначала удалите задачи проекта." });
         db.Projects.Remove(project);
@@ -81,6 +85,7 @@ public class ProjectsController(TrackerDbContext db) : ControllerBase
         var project = await db.LoadProjectAsync(id, ct);
         var user = await db.Users.FindAsync([userId], ct);
         if (project is null || user is null) return NotFound();
+        if (!db.Manages(project)) return Forbid();
         project.AddMember(user);
         await db.SaveChangesAsync(ct);
         return NoContent();
@@ -91,6 +96,7 @@ public class ProjectsController(TrackerDbContext db) : ControllerBase
     {
         var project = await db.LoadProjectAsync(id, ct);
         if (project is null) return NotFound();
+        if (!db.Manages(project)) return Forbid();
         var user = project.Members.SingleOrDefault(member => member.Id == userId);
         if (user is null) return NotFound();
         project.RemoveMember(user);

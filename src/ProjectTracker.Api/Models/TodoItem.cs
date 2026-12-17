@@ -101,11 +101,15 @@ public class TodoItem
     public void Reopen()
     {
         if (Status != TaskStatuses.Completed) throw new DomainException("Вернуть в работу можно только завершённую задачу.");
-        for (var current = Parent; current is not null; current = current.Parent)
-            if (current.Status == TaskStatuses.Completed)
-                throw new DomainException("Сначала верните в работу завершённых родителей, начиная с верхнего.");
-        Status = TaskStatuses.InProgress;
-        CompletedDate = null;
+        var visited = new HashSet<int>();
+        for (TodoItem? current = this; current is not null; current = current.Parent)
+        {
+            if (!visited.Add(current.Id) || current.ProjectId != ProjectId)
+                throw new DomainException("Некорректная иерархия задач.");
+            if (current.Status != TaskStatuses.Completed) continue;
+            current.Status = TaskStatuses.InProgress;
+            current.CompletedDate = null;
+        }
     }
 
     public bool IsOverdue(DateOnly today) => Status != TaskStatuses.Completed && DeadlineDate < today;

@@ -19,47 +19,60 @@ import { Workspace } from "./workspace";
 class Root {}
 @Component({
   imports: [FormsModule],
-  template: ` <main class="login">
-    <form #f="ngForm" (ngSubmit)="login()">
-      <small>PROJECTTRACKER</small>
-      <h1>Вход в систему</h1>
-      <label
-        >Электронная почта<input
-          type="email"
-          name="email"
-          required
-          email
-          [(ngModel)]="email"
-          autocomplete="username"
-          #mail="ngModel"
-      /></label>
-      @if (mail.invalid && mail.touched) {
-        <p class="error">Укажите корректную почту</p>
-      }
-      <label
-        >Пароль<input
-          type="password"
-          name="password"
-          required
-          minlength="8"
-          [(ngModel)]="password"
-          autocomplete="current-password"
-          #pass="ngModel"
-      /></label>
-      @if (pass.invalid && pass.touched) {
-        <p class="error">Минимум 8 символов</p>
-      }
-      @if (error) {
-        <p class="error" role="alert">{{ error }}</p>
-      }
-      <button class="primary" [disabled]="!f.valid || busy">Войти</button>
-    </form>
-  </main>`,
+  template: `
+    <main class="login">
+      <form #f="ngForm" (ngSubmit)="login()">
+        <small>PROJECTTRACKER</small>
+        <h1>Вход в систему</h1>
+        <label>
+          Электронная почта
+          <input
+            type="email"
+            name="email"
+            required
+            email
+            [(ngModel)]="email"
+            autocomplete="username"
+            #mail="ngModel"
+          />
+        </label>
+        @if (mail.invalid && mail.touched) {
+          <p class="error">Укажите корректную почту</p>
+        }
+        @if (operator) {
+          <label>
+            Пароль
+            <input
+              type="password"
+              name="password"
+              required
+              minlength="8"
+              [(ngModel)]="password"
+              autocomplete="current-password"
+              #pass="ngModel"
+            />
+          </label>
+          @if (pass.invalid && pass.touched) {
+            <p class="error">Минимум 8 символов</p>
+          }
+        } @else {
+          <p>Для учебного входа достаточно почты из списка пользователей.</p>
+        }
+        @if (error) {
+          <p class="error" role="alert">{{ error }}</p>
+        }
+        <button class="primary" [disabled]="!f.valid || busy">Войти</button>
+      </form>
+    </main>
+  `,
 })
 class Login {
   api = inject(Api);
   router = inject(Router);
   email = "admin@tracker.test";
+  get operator() {
+    return this.email.trim().toLowerCase() === "admin@tracker.test";
+  }
   password = "";
   error = "";
   busy = false;
@@ -68,7 +81,7 @@ class Login {
     try {
       await this.api.send("auth/login", "POST", {
         email: this.email.trim(),
-        password: this.password,
+        password: this.operator ? this.password : "",
       });
       await this.router.navigateByUrl("/projects");
     } catch (e: any) {
@@ -78,10 +91,13 @@ class Login {
     }
   }
 }
-const signedIn: CanActivateFn = async () => {
+const signedIn: CanActivateFn = async (route) => {
   const router = inject(Router);
   try {
-    await inject(Api).send("auth/me");
+    const api = inject(Api);
+    api.me = await api.send("auth/me");
+    if (route.url[0]?.path === "users" && api.me.role !== "Admin")
+      return router.parseUrl("/projects");
     return true;
   } catch {
     return router.parseUrl("/login");

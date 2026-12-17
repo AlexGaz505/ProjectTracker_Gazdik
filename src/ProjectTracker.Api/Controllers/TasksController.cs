@@ -48,6 +48,7 @@ public class TasksController(TrackerDbContext db) : ControllerBase
     {
         var project = await db.LoadProjectAsync(input.ProjectId, ct);
         if (project is null) return Missing("Проект не найден.");
+        if (!db.Manages(project)) return Forbid();
         var owner = await db.Users.FindAsync([input.OwnerId], ct);
         var executor = input.ExecutorId.HasValue ? await db.Users.FindAsync([input.ExecutorId.Value], ct) : null;
         var parent = input.ParentId.HasValue ? await db.Tasks.FindAsync([input.ParentId.Value], ct) : null;
@@ -72,6 +73,7 @@ public class TasksController(TrackerDbContext db) : ControllerBase
             return BadRequest(new ProblemDetails { Status = 400, Title = "Перенос задачи в другой проект не поддерживается.",
                 Detail = "Создайте задачу в нужном проекте; это сохраняет корректность участников и иерархии." });
         var project = (await db.LoadProjectAsync(task.ProjectId, ct))!;
+        if (!db.Manages(project)) return Forbid();
         var owner = await db.Users.FindAsync([input.OwnerId], ct);
         var executor = input.ExecutorId.HasValue ? await db.Users.FindAsync([input.ExecutorId.Value], ct) : null;
         var parent = input.ParentId.HasValue ? await db.Tasks.FindAsync([input.ParentId.Value], ct) : null;
@@ -90,6 +92,7 @@ public class TasksController(TrackerDbContext db) : ControllerBase
         if (task is null) return NotFound();
         var project = (await db.LoadProjectAsync(task.ProjectId, ct))!;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (!db.Manages(project) && task.ExecutorId != db.Actor) return Forbid();
         if (input.Status != task.Status)
         {
             if (input.Status == TaskStatuses.InProgress && task.Status == TaskStatuses.Planned) task.Start();
@@ -108,6 +111,7 @@ public class TasksController(TrackerDbContext db) : ControllerBase
         var task = await db.Tasks.FindAsync([id], ct);
         if (task is null) return NotFound();
         var project = (await db.LoadProjectAsync(task.ProjectId, ct))!;
+        if (!db.Manages(project)) return Forbid();
         if (project.Tasks.Any(child => child.ParentId == id))
             return Conflict(new ProblemDetails { Status = 409, Title = "Сначала удалите или отвяжите подзадачи." });
         project.Tasks.Remove(task);

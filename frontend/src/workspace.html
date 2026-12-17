@@ -1,7 +1,7 @@
 <header>
   <div class="wrap bar">
-    <a class="brand" routerLink="/projects"
-      ><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <a class="brand" routerLink="/projects">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
         <rect width="32" height="32" rx="9" fill="#6542dc" />
         <path
           d="M7 16l6 6 12-13M7 9h7m4 14h7"
@@ -9,14 +9,18 @@
           stroke="white"
           stroke-width="3"
           stroke-linecap="round"
-        /></svg
-      >ProjectTracker</a
-    >
+        />
+      </svg>
+      ProjectTracker
+    </a>
     <nav>
       @for (n of nav; track n) {
         <a [routerLink]="['/', n]" routerLinkActive="active">{{ titles[n] }}</a>
       }
     </nav>
+    <small
+      >{{ me.email }} · {{ admin ? "Администратор" : "Пользователь" }}</small
+    >
     <button (click)="logout()">Выйти</button>
   </div>
 </header>
@@ -33,9 +37,9 @@
       <h2>Участники</h2>
       <div class="bar">
         @for (m of members; track m.id) {
-          <span class="pill"
-            >{{ m.name }}
-            @if (m.id !== project.ownerId) {
+          <span class="pill">
+            {{ m.name }}
+            @if (manages(project) && m.id !== project.ownerId) {
               <button
                 [attr.aria-label]="'Исключить ' + m.name"
                 (click)="member(m)"
@@ -45,7 +49,7 @@
             }
           </span>
         }
-        @if (candidates.length) {
+        @if (manages(project) && candidates.length) {
           <select aria-label="Новый участник" [(ngModel)]="memberId">
             <option [ngValue]="0">Выбрать участника</option>
             @for (u of candidates; track u.id) {
@@ -61,9 +65,10 @@
   }
   <div class="bar title">
     <h1>
-      {{ titles[kind] }} <small>{{ rows.length }}</small>
+      {{ titles[kind] }}
+      <small>{{ rows.length }}</small>
     </h1>
-    @if (kind !== "reports") {
+    @if (canAdd) {
       <button class="primary" [disabled]="busy" (click)="open()">
         ＋ {{ add[kind] }}
       </button>
@@ -82,9 +87,10 @@
         }
       </select>
       @if (report === "overdue-tasks") {
-        <label
-          >На дату<input type="date" name="date" [(ngModel)]="asOf"
-        /></label>
+        <label>
+          На дату
+          <input type="date" name="date" [(ngModel)]="asOf" />
+        </label>
       }
     } @else {
       <input
@@ -111,13 +117,10 @@
             <option [value]="k">{{ states[k] }}</option>
           }
         </select>
-        <label class="bar"
-          ><input
-            type="checkbox"
-            name="late"
-            [(ngModel)]="overdue"
-          />Просроченные</label
-        >
+        <label class="bar">
+          <input type="checkbox" name="late" [(ngModel)]="overdue" />
+          Просроченные
+        </label>
       }
     }
     @if (
@@ -134,8 +137,8 @@
         }
       </select>
     }
-    <button [disabled]="busy">Применить</button
-    ><button type="button" class="link" (click)="reset()">Сбросить</button>
+    <button [disabled]="busy">Применить</button>
+    <button type="button" class="link" (click)="reset()">Сбросить</button>
   </form>
   @if (error && !edit) {
     <p class="error" role="alert">{{ error }}</p>
@@ -144,8 +147,8 @@
     <p>Загрузка…</p>
   } @else {
     <div class="bar switch">
-      <button [class.active]="!cards" (click)="cards = false">Таблица</button
-      ><button [class.active]="cards" (click)="cards = true">Карточки</button>
+      <button [class.active]="!cards" (click)="cards = false">Таблица</button>
+      <button [class.active]="cards" (click)="cards = true">Карточки</button>
     </div>
     @if (!rows.length) {
       <section>Нет записей. Проверьте фильтры или добавьте данные.</section>
@@ -181,8 +184,9 @@
                       <span
                         [class.pill]="k === 'status' || k === 'childStatus'"
                         [class.done]="r[k] === 'Completed'"
-                        >{{ value(r, k) }}</span
                       >
+                        {{ value(r, k) }}
+                      </span>
                     }
                     @if (k === "name" && cards && r.description) {
                       <p>{{ r.description }}</p>
@@ -192,22 +196,28 @@
                 @if (kind !== "reports") {
                   <td>
                     <div class="bar actions">
-                      @if (kind === "tasks") {
+                      @if (
+                        kind === "tasks" &&
+                        (canEdit(r) || r.executorId === me.id)
+                      ) {
                         <button (click)="transition(r)">
                           {{
                             r.status === "Planned"
                               ? "Начать"
                               : r.status === "Completed"
-                                ? "Вернуть
-                в работу"
+                                ? "Вернуть в работу"
                                 : "Завершить"
                           }}
                         </button>
                       }
-                      <button (click)="open(r)">Изменить</button
-                      ><button class="danger" (click)="remove(r)">
-                        Удалить
-                      </button>
+                      @if (canEdit(r)) {
+                        <button (click)="open(r)">Изменить</button>
+                        <button class="danger" (click)="remove(r)">
+                          Удалить
+                        </button>
+                      } @else if (kind !== "tasks" || r.executorId !== me.id) {
+                        <small>Просмотр</small>
+                      }
                     </div>
                   </td>
                 }
@@ -230,34 +240,33 @@
       (ngSubmit)="save()"
     >
       <h2>{{ d.id ? "Редактирование" : add[kind] }}</h2>
-      <label
-        >{{ label("name")
-        }}<input
+      <label>
+        {{ label("name") }}
+        <input
           name="name"
           required
           pattern=".*\S.*"
           [maxlength]="kind === 'users' ? 100 : 200"
           [(ngModel)]="d.name"
-      /></label>
+        />
+      </label>
       @if (kind === "users") {
-        <label
-          >Почта<input
+        <label>
+          Почта
+          <input
             type="email"
             name="email"
             required
             email
             maxlength="254"
             [(ngModel)]="d.email"
-        /></label>
-        <label
-          >Роль<select name="role" [(ngModel)]="d.role">
-            <option value="User">Пользователь</option>
-            <option value="Admin">Администратор</option>
-          </select></label
-        >
+          />
+        </label>
+        <p>Вход по почте без пароля · Пользователь</p>
       } @else {
-        <label
-          >Описание<textarea
+        <label>
+          Описание
+          <textarea
             name="description"
             rows="3"
             maxlength="4000"
@@ -266,8 +275,9 @@
           ></textarea>
         </label>
         @if (kind === "tasks") {
-          <label
-            >Проект<select
+          <label>
+            Проект
+            <select
               required
               name="project"
               [disabled]="!!d.id || !!id || busy"
@@ -275,54 +285,66 @@
               (change)="changeProject()"
             >
               <option [ngValue]="null">Выберите проект</option>
-              @for (p of projects; track p.id) {
+              @for (p of editableProjects; track p.id) {
                 <option [ngValue]="p.id">{{ p.name }}</option>
               }
-            </select></label
-          >
+            </select>
+          </label>
         }
-        <label
-          >Владелец<select name="owner" required [(ngModel)]="d.ownerId">
+        <label>
+          Владелец
+          <select
+            name="owner"
+            [disabled]="kind === 'projects' && !admin"
+            required
+            [(ngModel)]="d.ownerId"
+          >
             <option [ngValue]="null">Выберите владельца</option>
             @for (u of kind === "tasks" ? team : users; track u.id) {
               <option [ngValue]="u.id">{{ u.name }}</option>
             }
-          </select></label
-        >
+          </select>
+        </label>
         @if (kind === "tasks") {
-          <label
-            >Исполнитель<select name="executor" [(ngModel)]="d.executorId">
+          <label>
+            Исполнитель
+            <select name="executor" [(ngModel)]="d.executorId">
               <option [ngValue]="null">Не назначен</option>
               @for (u of team; track u.id) {
                 <option [ngValue]="u.id">{{ u.name }}</option>
               }
-            </select></label
-          >
-          <label
-            >Родительская задача<select name="parent" [(ngModel)]="d.parentId">
+            </select>
+          </label>
+          <label>
+            Родительская задача
+            <select name="parent" [(ngModel)]="d.parentId">
               <option [ngValue]="null">Без родителя</option>
               @for (t of parents; track t.id) {
                 <option [ngValue]="t.id">{{ t.name }}</option>
               }
-            </select></label
-          >
+            </select>
+          </label>
           <div class="bar">
-            <label
-              >Вес от 1 до 100<input
+            <label>
+              Вес от 1 до 100
+              <input
                 type="number"
                 name="weight"
                 min="1"
                 max="100"
                 required
                 [(ngModel)]="d.weight"
-            /></label>
-            <label
-              >Срок<input
+              />
+            </label>
+            <label>
+              Срок
+              <input
                 type="date"
                 name="deadline"
                 required
                 [(ngModel)]="d.deadlineDate"
-            /></label>
+              />
+            </label>
           </div>
         }
       }

@@ -128,9 +128,23 @@ def main():
     done = progress(pid)
     check(done['percentComplete'] == 100 and done['completedDate'] is not None, 'Completed project date')
     status(root, 'Completed')  # Повтор того же состояния безопасен.
-    status(child, 'InProgress', 400)
     request('POST', '/api/tasks', task_body('new child', pid, u1['id'], parent_id=root['id']), 400)
-    status(root, 'InProgress')
+    request('POST', '/api/auth/login', {'email':'admin@tracker.test','password':''},401)
+    request('POST', '/api/auth/login', {'email':outsider['email'],'password':''})
+    check(request('GET','/api/projects') == [], 'Private projects')
+    request('GET', f'/api/tasks/{root["id"]}',expected=404)
+    for report in ['tasks-details','projects-summary','project-members','overdue-tasks','task-hierarchy']:
+        check(request('GET','/api/reports/'+report)==[], 'Filtered '+report)
+    request('POST', '/api/auth/login', {'email':u2['email'],'password':''})
+    check(request('GET','/api/auth/me')['role']=='User', 'User session')
+    request('DELETE', f'/api/users/{u1["id"]}', expected=403)
+    request('DELETE', f'/api/projects/{pid}', expected=403)
+    status(root, 'InProgress', 403)
+    status(child, 'InProgress')
+    parent = request('GET',f'/api/tasks/{root["id"]}')
+    check(parent['status']=='InProgress' and parent['completedDate'] is None, 'Cascade reopen')
+    check(request('GET',f'/api/tasks/{other["id"]}')['status']=='Completed','Sibling unaffected')
+    request('POST', '/api/auth/login', {'email':'admin@tracker.test','password':password})
     check(progress(pid)['completedDate'] is None, 'Reopening resets project completion')
     status(child, 'InProgress')
     check(progress(pid)['percentComplete'] == 50, 'Reopening updates weighted progress')
@@ -161,6 +175,21 @@ def main():
     hierarchy = request('GET', f'/api/reports/task-hierarchy?projectId={pid}')
     check(len(hierarchy) == 2 and all(row['parentId'] == root['id'] for row in hierarchy), 'Self join report')
     request('GET', '/api/reports/overdue-tasks?asOf=wrong', expected=400)
+
+    # Владелец управляет проектом без прав администратора.
+    request('POST', '/api/auth/login', {'email':u1['email'],'password':''})
+    leaf = request('POST', '/api/tasks', task_body('leaf', pid, u1['id'], u2['id'], child['id']), 201)
+    status(leaf, 'InProgress')
+    for item in [leaf, child, root]:
+        status(item, 'Completed')
+    request('POST', '/api/auth/login', {'email':u2['email'],'password':''})
+    status(leaf, 'InProgress')
+    for item in [leaf, child, root]:
+        updated = request('GET', f'/api/tasks/{item["id"]}')
+        check(updated['status']=='InProgress' and updated['completedDate'] is None, 'Three-level reopen')
+    check(progress(pid)['percentComplete']==50, 'Sibling remains completed')
+    request('POST', '/api/auth/login', {'email':'admin@tracker.test','password':password})
+    request('DELETE', f'/api/tasks/{leaf["id"]}', expected=204)
 
     # Удаляем только созданные этим запуском записи, от детей к родителям.
     for item in [child, other, root]:

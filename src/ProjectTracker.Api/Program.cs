@@ -13,6 +13,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddOperator();
 var app = builder.Build();
 app.UseExceptionHandler();

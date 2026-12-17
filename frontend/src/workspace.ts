@@ -66,7 +66,37 @@ export class Workspace {
   api = inject(Api);
   route = inject(ActivatedRoute);
   router = inject(Router);
-  nav = ["projects", "tasks", "users", "reports"];
+  me = this.api.me;
+  admin = this.me.role === "Admin";
+  nav = this.admin
+    ? ["projects", "tasks", "users", "reports"]
+    : ["projects", "tasks", "reports"];
+  manages(p?: Row) {
+    return this.admin || p?.ownerId === this.me.id;
+  }
+  get editableProjects() {
+    return this.projects.filter((p) => this.manages(p));
+  }
+  canEdit(r: Row) {
+    return (
+      this.admin ||
+      (this.kind === "projects"
+        ? this.manages(r)
+        : this.kind === "tasks" &&
+          this.manages(this.projects.find((p) => p.id === r.projectId)))
+    );
+  }
+  get canAdd() {
+    return (
+      this.admin ||
+      this.kind === "projects" ||
+      (this.kind === "tasks" &&
+        (this.id
+          ? this.manages(this.project)
+          : this.editableProjects.length > 0))
+    );
+  }
+
   titles: Row = {
     projects: "Проекты",
     tasks: "Задачи",
@@ -197,7 +227,8 @@ export class Workspace {
     if (k === "projectId") return this.name(this.projects, v);
     if (k === "parentId") return this.name(this.tasks, v);
     if (k === "status" || k === "childStatus") return this.states[v];
-    if (k === "role") return v === "Admin" ? "Администратор" : "Пользователь";
+    if (k === "role") return "Пользователь";
+
     if (k === "percentComplete") return v + "%";
     if (k.endsWith("Date")) return v.split("-").reverse().join(".");
     if (typeof v === "boolean") return v ? "Да" : "Нет";
@@ -242,8 +273,13 @@ export class Workspace {
             role: "User",
             description: "",
             weight: 1,
-            projectId: this.id || this.filterProject || null,
-            ownerId: null,
+            projectId:
+              this.id ||
+              this.editableProjects.find((p) => p.id === this.filterProject)
+                ?.id ||
+              null,
+            ownerId:
+              this.kind === "projects" && !this.admin ? this.me.id : null,
             executorId: null,
             parentId: null,
           };

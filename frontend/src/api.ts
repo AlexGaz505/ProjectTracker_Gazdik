@@ -5,6 +5,7 @@ import { Router } from "@angular/router";
 
 @Injectable({ providedIn: "root" })
 export class Api {
+  me!: { id: number; role: string; email: string };
   private http = inject(HttpClient);
   private router = inject(Router);
   async send<T = any>(
@@ -26,6 +27,8 @@ export class Api {
               : "Войдите снова",
           );
         }
+        if (e.status === 403)
+          throw Error("Недостаточно прав для этого действия.");
         throw Error(
           e.error?.detail ||
             e.error?.title ||

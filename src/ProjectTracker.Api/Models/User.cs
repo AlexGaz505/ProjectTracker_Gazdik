@@ -8,6 +8,7 @@ public class User
     public string Role { get; private set; } = "User";
     public List<Project> Projects { get; private set; } = [];
 
+
     private User() { }
 
     public User(string name, string email, string role) => Update(name, email, role);
@@ -16,6 +17,7 @@ public class User
     {
         Name = Rules.Text(name, "Имя", 100);
         Email = Rules.Text(email, "Email", 254).ToLowerInvariant();
+        if (Email == "admin@tracker.test") throw new DomainException("Адрес зарезервирован для оператора.");
         if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(Email))
             throw new DomainException("Неверный формат email.");
         if (role is not ("User" or "Admin"))
